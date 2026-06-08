@@ -2,7 +2,7 @@
   "expo": {
     "name": "Grocery Price Tracker",
     "slug": "grocery-price-tracker-rastreador-de-precios-del-super",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -15,7 +15,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.midrocket.grocery-price-tracker-rastreador-de-precios-del-super",
-      "buildNumber": "1.0.0"
+      "buildNumber": "1.0.1",
+      "infoPlist": {
+        "GADApplicationIdentifier": "ca-app-pub-3940256099942544~1458002516"
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -26,6 +29,15 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
+          "iosAppId": "ca-app-pub-3940256099942544~597982959"
+        }
+      ]
+    ]
   }
 }
