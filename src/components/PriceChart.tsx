@@ -1,112 +1,105 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  GestureResponderEvent,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { generatePriceChartData, formatChartDataForDisplay, LineChartData } from '../services/chartVisualization';
+import { PricePoint } from '../types/grocery';
 
 interface PriceChartProps {
-  data: { label: string; value: number }[];
-  width?: number;
-  height?: number;
-  color?: string;
-  showGrid?: boolean;
+  pricePoints: PricePoint[];
+  title?: string;
 }
 
-export function PriceChart({
-  data,
-  width = 300,
-  height = 150,
-  color = '#51cf66',
-  showGrid = true,
-}: PriceChartProps) {
-  if (data.length === 0) {
+export default function PriceChart({ pricePoints, title = 'Price History' }: PriceChartProps) {
+  const chartData = generatePriceChartData(pricePoints);
+  const display = formatChartDataForDisplay(chartData);
+
+  if (pricePoints.length < 2) {
     return (
-      <View style={[styles.container, { width, height }]}>
-        <Text style={styles.emptyText}>Sin datos</Text>
+      <View style={styles.container}>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.empty}>Need at least 2 data points to show chart</Text>
       </View>
     );
   }
 
-  const values = data.map((d) => d.value);
-  const minVal = Math.min(...values);
-  const maxVal = Math.max(...values);
-  const range = maxVal - minVal || 1;
-  const padding = 20;
-  const chartWidth = width - padding * 2;
-  const chartHeight = height - padding * 2;
+  const maxPrice = Math.max(...chartData.datasets[0].data);
+  const minPrice = Math.min(...chartData.datasets[0].data);
+  const range = maxPrice - minPrice || 1;
 
-  const points = data.map((d, i) => {
-    const x = padding + (i / Math.max(data.length - 1, 1)) * chartWidth;
-    const y = padding + chartHeight - ((d.value - minVal) / range) * chartHeight;
-    return { x, y };
-  });
-
-  const pathD = points
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
-    .join(' ');
-
-  const areaD =
-    pathD +
-    ` L ${points[points.length - 1].x} ${height - padding} L ${points[0].x} ${height - padding} Z`;
+  // Simple text-based bar chart
+  const barHeight = 200;
+  const barWidth = 30;
+  const gap = 4;
 
   return (
-    <View style={[styles.container, { width, height }]}>
-      <Svg width={width} height={height}>
-        <Defs>
-          <LinearGradient id={`grad-${color.replace('#', '')}`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={color} stopOpacity="0.3" />
-            <Stop offset="100%" stopColor={color} stopOpacity="0.02" />
-          </LinearGradient>
-        </Defs>
-        {showGrid &&
-          [0, 0.25, 0.5, 0.75, 1].map((ratio, i) => (
-            <Line
-              key={i}
-              x1={padding}
-              y1={padding + ratio * chartHeight}
-              x2={width - padding}
-              y2={padding + ratio * chartHeight}
-              stroke="#2a2a3e"
-              strokeWidth="0.5"
-            />
-          ))}
-        <Path d={areaD} fill={`url(#grad-${color.replace('#', '')})`} />
-        <Path d={pathD} fill="none" stroke={color} strokeWidth="2.5" />
-        {points.map((p, i) => (
-          <Circle key={i} cx={p.x} cy={p.y} r="4" fill={color} />
+    <View style={styles.container}>
+      <Text style={styles.title}>{title}</Text>
+
+      {/* Price range */}
+      <View style={styles.rangeRow}>
+        <Text style={styles.rangeLabel}>High: ${maxPrice.toFixed(2)}</Text>
+        <Text style={styles.rangeLabel}>Low: ${minPrice.toFixed(2)}</Text>
+      </View>
+
+      {/* Bar chart visualization */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chartArea}>
+        <View style={styles.barsContainer}>
+          {chartData.datasets[0].data.map((val, i) => {
+            const height = ((val - minPrice) / range) * barHeight;
+            const normalizedHeight = Math.max(height, 4);
+            return (
+              <View key={i} style={styles.barColumn}>
+                <Text style={styles.barValue}>${val.toFixed(2)}</Text>
+                <View style={[styles.bar, { height: normalizedHeight }]}>
+                  <Text style={styles.barLabel}>{chartData.labels[i]}</Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
+
+      {/* Data table */}
+      <View style={styles.table}>
+        <Text style={styles.tableTitle}>Data Points</Text>
+        {chartData.labels.map((label, i) => (
+          <View key={i} style={styles.tableRow}>
+            <Text style={styles.tableLabel}>{label}</Text>
+            <Text style={styles.tableValue}>${chartData.datasets[0].data[i].toFixed(2)}</Text>
+          </View>
         ))}
-        {data.map((d, i) => {
-          const x = padding + (i / Math.max(data.length - 1, 1)) * chartWidth;
-          return (
-            <Text
-              key={i}
-              x={x}
-              y={height - 4}
-              fontSize="9"
-              fill="#666"
-              textAnchor="middle"
-            >
-              {d.label}
-            </Text>
-          );
-        })}
-      </Svg>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    justifyContent: 'center',
+  container: { backgroundColor: '#1a1a2e', padding: 16 },
+  title: { fontSize: 18, fontWeight: 'bold', color: '#e94560', marginBottom: 8 },
+  empty: { color: '#666', textAlign: 'center', marginTop: 40 },
+  rangeRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
+  rangeLabel: { color: '#888', fontSize: 13 },
+  chartArea: { maxHeight: 260, marginBottom: 16 },
+  barsContainer: { flexDirection: 'row', alignItems: 'flex-end', paddingBottom: 24 },
+  barColumn: { alignItems: 'center', marginRight: gap },
+  barValue: { color: '#ccc', fontSize: 10, marginBottom: 2 },
+  bar: {
+    width: 30,
+    backgroundColor: '#e94560',
+    borderRadius: 4,
+    justifyContent: 'flex-end',
     alignItems: 'center',
+    paddingBottom: 2,
   },
-  emptyText: {
-    color: '#666',
-    fontSize: 14,
+  barLabel: { color: '#fff', fontSize: 8, writingDirection: 'rtl' },
+  table: { marginTop: 8 },
+  tableTitle: { color: '#888', fontSize: 13, marginBottom: 4 },
+  tableRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: '#0f3460',
   },
+  tableLabel: { color: '#aaa', fontSize: 13 },
+  tableValue: { color: '#53d769', fontSize: 13 },
 });
-
-export default PriceChart;
